@@ -1,0 +1,50 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Output files
+output.avi
+output.mp4
+bus.jpg
+
+# Model weights (keep only essential ones)
+best-versi-2.pt
+best-versi-3.pt
+yolov8m-5000-300.pt
+yolov8m-dataset-2000-300.pt
+yolov8m-dataset-4000-300.pt
+yolov8n.pt
+
+# Detection results
+runs/
+
+# Virtual environment
+venv/
+env/
+ENV/
+.venv
+
+# Uploaded files (user content)
+static/files/*.jpg
+static/files/*.jpeg
+static/files/*.png
+static/files/*.gif
+static/files/*.webp
+static/files/*.avif
+static/files/*.mp4
+static/files/*.avi
+static/files/*.mov
+static/files/*.webm
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
