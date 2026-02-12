@@ -5,13 +5,22 @@ Thumbs.db
 # Python
 __pycache__/
 *.py[cod]
+*.pyo
+*.pyd
 *$py.class
 *.so
 .Python
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Virtual environments
 venv/
 env/
 ENV/
-.venv
+.venv/
 
 # IDE
 .vscode/
@@ -19,3 +28,11 @@ ENV/
 *.swp
 *.swo
 *~
+
+# Runtime generated files
+uploads/
+previews/
+outputs/
+
+# Ultralytics
+runs/

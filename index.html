@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fire Detection Platform</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Tailwind CSS via CDN for quick modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-50 flex items-center justify-center">
+    <div class="w-full max-w-xl mx-auto px-4">
+      <div
+        class="bg-slate-900/80 border border-slate-700 rounded-2xl shadow-2xl shadow-red-900/40 p-6 md:p-8 space-y-6"
+      >
+        <header class="space-y-2">
+          <h1 class="text-2xl md:text-3xl font-semibold tracking-tight flex items-center gap-2">
+            <span
+              class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-red-600/90 shadow-lg shadow-red-900/60"
+            >
+              🔥
+            </span>
+            Fire Detection Platform
+          </h1>
+          <p class="text-sm text-slate-300">
+            Загрузите видео, и модель YOLOv8 определит, есть ли на нём огонь.
+          </p>
+        </header>
+
+        <!-- VIDEO ANALYSIS -->
+        <form id="uploadForm" class="space-y-4">
+          <label
+            for="video"
+            class="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-slate-600 rounded-xl cursor-pointer bg-slate-900/60 hover:border-red-500/70 hover:bg-slate-900/90 transition-colors"
+          >
+            <div class="flex flex-col items-center justify-center pt-5 pb-6 text-center px-4">
+              <svg
+                class="w-8 h-8 mb-3 text-slate-300"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                ></path>
+              </svg>
+              <p class="mb-1 text-sm font-medium text-slate-100">
+                Нажмите, чтобы выбрать видео
+              </p>
+              <p class="text-xs text-slate-400">
+                Поддерживаются любые видеофайлы (MP4, MOV и т.д.)
+              </p>
+            </div>
+            <input id="video" name="file" type="file" accept="video/*" class="hidden" />
+          </label>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs text-slate-300">
+              <span>Чувствительность детектора</span>
+              <span id="sensitivityLabel" class="font-medium text-red-300">0.4</span>
+            </div>
+            <input
+              id="sensitivity"
+              type="range"
+              min="0.1"
+              max="0.9"
+              step="0.05"
+              value="0.4"
+              class="w-full accent-red-500"
+            />
+            <p class="text-[11px] text-slate-400">
+              Чем <span class="font-semibold">выше</span> значение, тем
+              <span class="font-semibold">строже</span детектор (меньше ложных срабатываний, но может пропускать
+              слабый огонь).
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            id="analyzeBtn"
+            class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:bg-red-900 px-4 py-2.5 text-sm font-medium shadow-lg shadow-red-900/60 transition-colors"
+          >
+            <span>Анализировать видео</span>
+          </button>
+        </form>
+
+        <section
+          id="resultContainer"
+          class="hidden rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-3 space-y-2"
+        >
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-xs uppercase tracking-wide text-slate-400">Результат анализа</p>
+              <p id="resultText" class="mt-1 text-base font-semibold"></p>
+            </div>
+            <span
+              id="resultBadge"
+              class="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium"
+            ></span>
+          </div>
+          <div id="statsText" class="text-xs text-slate-300 leading-relaxed"></div>
+          <div id="previewWrapper" class="hidden pt-2">
+            <p class="text-[11px] text-slate-400 mb-1">
+              Кадр с максимальной уверенностью модели:
+            </p>
+            <img
+              id="previewImage"
+              alt="Кадр с максимальной вероятностью огня"
+              class="max-h-60 w-full object-contain rounded-lg border border-slate-700 bg-black/40"
+            />
+          </div>
+          <div id="videoWrapper" class="hidden pt-2">
+            <p class="text-[11px] text-slate-400 mb-1">
+              Отредактированное видео с подсвеченными областями огня:
+            </p>
+            <video
+              id="resultVideo"
+              controls
+              class="w-full rounded-lg border border-slate-700 bg-black/60 max-h-72"
+            ></video>
+          </div>
+        </section>
+
+        <p id="status" class="text-xs text-slate-400"></p>
+
+        <!-- IMAGE ANALYSIS -->
+        <div class="mt-8 border-t border-slate-800 pt-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-100">Анализ изображений</h2>
+            <span class="text-[11px] text-slate-400">Загрузка фото с огнём</span>
+          </div>
+
+          <form id="imageForm" class="space-y-3">
+            <label
+              for="imageFile"
+              class="flex flex-col items-center justify-center w-full h-32 border border-dashed border-slate-600 rounded-xl cursor-pointer bg-slate-900/60 hover:border-red-500/70 hover:bg-slate-900/90 transition-colors"
+            >
+              <div class="flex flex-col items-center justify-center pt-3 pb-4 text-center px-4">
+                <p class="mb-1 text-sm font-medium text-slate-100">Выберите изображение</p>
+                <p class="text-xs text-slate-400">Поддерживаются PNG, JPG и другие форматы изображений.</p>
+              </div>
+              <input id="imageFile" name="file" type="file" accept="image/*" class="hidden" />
+            </label>
+
+            <button
+              type="submit"
+              id="imageAnalyzeBtn"
+              class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:bg-slate-900 px-4 py-2 text-xs font-medium shadow-md shadow-black/40 transition-colors"
+            >
+              <span>Анализировать изображение</span>
+            </button>
+          </form>
+
+          <section
+            id="imageResultContainer"
+            class="hidden rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-3 space-y-2"
+          >
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-xs uppercase tracking-wide text-slate-400">Результат по изображению</p>
+                <p id="imageResultText" class="mt-1 text-sm font-semibold"></p>
+              </div>
+              <span
+                id="imageResultBadge"
+                class="inline-flex items-center rounded-full px-3 py-1 text-[11px] font-medium"
+              ></span>
+            </div>
+            <p id="imageStatsText" class="text-xs text-slate-300 leading-relaxed"></p>
+            <div id="imagePreviewWrapper" class="hidden pt-2">
+              <p class="text-[11px] text-slate-400 mb-1">
+                Аннотированное изображение с подсвеченными областями огня:
+              </p>
+              <img
+                id="imagePreview"
+                alt="Аннотированное изображение огня"
+                class="max-h-60 w-full object-contain rounded-lg border border-slate-700 bg-black/40"
+              />
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const form = document.getElementById("uploadForm");
+      const videoInput = document.getElementById("video");
+      const analyzeBtn = document.getElementById("analyzeBtn");
+      const statusText = document.getElementById("status");
+      const resultContainer = document.getElementById("resultContainer");
+      const resultText = document.getElementById("resultText");
+      const resultBadge = document.getElementById("resultBadge");
+      const statsText = document.getElementById("statsText");
+      const sensitivitySlider = document.getElementById("sensitivity");
+      const sensitivityLabel = document.getElementById("sensitivityLabel");
+      const previewWrapper = document.getElementById("previewWrapper");
+      const previewImage = document.getElementById("previewImage");
+      const videoWrapper = document.getElementById("videoWrapper");
+      const resultVideo = document.getElementById("resultVideo");
+
+      const imageForm = document.getElementById("imageForm");
+      const imageFileInput = document.getElementById("imageFile");
+      const imageAnalyzeBtn = document.getElementById("imageAnalyzeBtn");
+      const imageResultContainer = document.getElementById("imageResultContainer");
+      const imageResultText = document.getElementById("imageResultText");
+      const imageResultBadge = document.getElementById("imageResultBadge");
+      const imageStatsText = document.getElementById("imageStatsText");
+      const imagePreviewWrapper = document.getElementById("imagePreviewWrapper");
+      const imagePreview = document.getElementById("imagePreview");
+
+      sensitivitySlider.addEventListener("input", () => {
+        sensitivityLabel.textContent = Number(sensitivitySlider.value).toFixed(2);
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        if (!videoInput.files[0]) {
+          statusText.textContent = "Пожалуйста, выберите видеофайл.";
+          return;
+        }
+
+        const file = videoInput.files[0];
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("sensitivity", sensitivitySlider.value);
+
+        analyzeBtn.disabled = true;
+        statusText.textContent = "Идёт анализ видео, подождите...";
+        resultContainer.classList.add("hidden");
+
+        try {
+          const response = await fetch("/analyze", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || "Ошибка при анализе видео");
+          }
+
+          const data = await response.json();
+
+          const stats = data.stats || {};
+          const maxConf = stats.max_confidence != null ? (stats.max_confidence * 100).toFixed(1) : "0.0";
+          const threshold = stats.threshold != null ? (stats.threshold * 100).toFixed(1) : sensitivitySlider.value * 100;
+          const bestFrameConf =
+            stats.best_frame_confidence != null ? (stats.best_frame_confidence * 100).toFixed(1) : "0.0";
+
+          if (data.fire_detected) {
+            resultText.textContent = "Огонь ОБНАРУЖЕН в этом видео.";
+            resultBadge.textContent = "🔥 Fire detected";
+            resultBadge.className =
+              "inline-flex items-center rounded-full px-3 py-1 text-xs font-medium bg-red-600/90 text-white";
+          } else {
+            resultText.textContent = "Огонь НЕ обнаружен.";
+            resultBadge.textContent = "✅ No fire";
+            resultBadge.className =
+              "inline-flex items-center rounded-full px-3 py-1 text-xs font-medium bg-emerald-600/90 text-white";
+          }
+
+          statsText.textContent = `
+Всего кадров: ${stats.frames_total ?? "—"}, обработано: ${stats.frames_processed ?? "—"}, 
+кадров с огнём: ${stats.frames_with_fire ?? 0}.
+Макс. уверенность модели по всем кадрам: ${maxConf}%.
+Уверенность на выбранном кадре-примере: ${bestFrameConf}%.
+Порог (чувствительность): ${threshold}%.
+          `.trim();
+
+          if (stats.preview_name) {
+            previewWrapper.classList.remove("hidden");
+            // Добавляем ?t=... чтобы браузер не кэшировал старый кадр
+            previewImage.src = `/preview/${stats.preview_name}?t=${Date.now()}`;
+          } else {
+            previewWrapper.classList.add("hidden");
+            previewImage.removeAttribute("src");
+          }
+
+          if (stats.video_name) {
+            videoWrapper.classList.remove("hidden");
+            resultVideo.src = `/video/${stats.video_name}?t=${Date.now()}`;
+          } else {
+            videoWrapper.classList.add("hidden");
+            resultVideo.removeAttribute("src");
+          }
+
+          resultContainer.classList.remove("hidden");
+          statusText.textContent = "Анализ завершён.";
+        } catch (err) {
+          console.error(err);
+          statusText.textContent = err.message || "Не удалось проанализировать видео.";
+        } finally {
+          analyzeBtn.disabled = false;
+        }
+      });
+
+      imageForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        if (!imageFileInput.files[0]) {
+          statusText.textContent = "Пожалуйста, выберите изображение.";
+          return;
+        }
+
+        const file = imageFileInput.files[0];
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("sensitivity", sensitivitySlider.value);
+
+        imageAnalyzeBtn.disabled = true;
+        statusText.textContent = "Идёт анализ изображения, подождите...";
+        imageResultContainer.classList.add("hidden");
+
+        try {
+          const response = await fetch("/analyze-image", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || "Ошибка при анализе изображения");
+          }
+
+          const data = await response.json();
+          const stats = data.stats || {};
+          const maxConf = stats.max_confidence != null ? (stats.max_confidence * 100).toFixed(1) : "0.0";
+          const threshold = stats.threshold != null ? (stats.threshold * 100).toFixed(1) : sensitivitySlider.value * 100;
+
+          if (data.fire_detected) {
+            imageResultText.textContent = "Огонь ОБНАРУЖЕН на изображении.";
+            imageResultBadge.textContent = "🔥 Fire detected";
+            imageResultBadge.className =
+              "inline-flex items-center rounded-full px-3 py-1 text-[11px] font-medium bg-red-600/90 text-white";
+          } else {
+            imageResultText.textContent = "Огонь НЕ обнаружен на изображении.";
+            imageResultBadge.textContent = "✅ No fire";
+            imageResultBadge.className =
+              "inline-flex items-center rounded-full px-3 py-1 text-[11px] font-medium bg-emerald-600/90 text-white";
+          }
+
+          imageStatsText.textContent = `Макс. уверенность модели: ${maxConf}%. Порог (чувствительность): ${threshold}%.`;
+
+          if (stats.preview_name) {
+            imagePreviewWrapper.classList.remove("hidden");
+            imagePreview.src = `/preview/${stats.preview_name}?t=${Date.now()}`;
+          } else {
+            imagePreviewWrapper.classList.add("hidden");
+            imagePreview.removeAttribute("src");
+          }
+
+          imageResultContainer.classList.remove("hidden");
+          statusText.textContent = "Анализ изображения завершён.";
+        } catch (err) {
+          console.error(err);
+          statusText.textContent = err.message || "Не удалось проанализировать изображение.";
+        } finally {
+          imageAnalyzeBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
+
